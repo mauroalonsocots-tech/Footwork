@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Jugadores</title>
+  <style>
+    body { font-family: Arial; background: #f5f5f5; padding: 20px; }
+    .card { background: white; padding: 15px; margin: 10px; border-radius: 10px; }
+    img { width: 100%; max-height: 200px; object-fit: cover; }
+  </style>
+</head>
+<body>
+
+<h1>Jugadores</h1>
+
+<div id="players"></div>
+
+<script>
+fetch("https://opensheet.elk.sh/1K5ueawT9xQhQNN7mTX5kZiKeRRkr11W57UcSW9kabqo/listado")
+  .then(res => res.json())
+  .then(data => {
+    const container = document.getElementById("players");
+
+    data.forEach(player => {
+      const div = document.createElement("div");
+      div.className = "card";
+
+      div.innerHTML = `
+        <h2>${player.nombre || ""}</h2>
+        <p>${player.posicion || ""}</p>
+        <p>${player.club || ""}</p>
+        <p>${player.valor_mercado || ""}</p>
+        ${player.imagen ? `<img src="${player.imagen}" />` : ""}
+      `;
+
+      container.appendChild(div);
+    });
+  });
+</script>
+
+</body>
+</html>
