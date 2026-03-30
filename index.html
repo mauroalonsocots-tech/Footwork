@@ -2,41 +2,113 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Jugadores</title>
   <style>
-    body { font-family: Arial; background: #f5f5f5; padding: 20px; }
-    .card { background: white; padding: 15px; margin: 10px; border-radius: 10px; }
-    img { width: 100%; max-height: 200px; object-fit: cover; }
+    body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; margin: 0; }
+    h1 { margin-bottom: 20px; }
+    .card { background: white; padding: 15px; margin: 12px 0; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    img { width: 180px; height: 220px; object-fit: cover; border-radius: 8px; background: #eee; display: block; margin-bottom: 10px; }
+    .error { color: red; font-weight: bold; }
+    .debug { background: white; padding: 10px; border-radius: 8px; font-size: 13px; color: #555; margin-top: 20px; white-space: pre-wrap; }
   </style>
 </head>
 <body>
+  <h1>Jugadores</h1>
+  <div id="players"></div>
+  <div id="debug" class="debug"></div>
 
-<h1>Jugadores</h1>
+  <script>
+    const csvUrl = "https://docs.google.com/spreadsheets/d/1K5ueawT9xQhQNN7mTX5kZiKeRRkr11W57UcSW9kabqo/gviz/tq?tqx=out:csv&sheet=Listado";
 
-<div id="players"></div>
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
 
-<script>
-fetch("https://opensheet.elk.sh/1K5ueawT9xQhQNN7mTX5kZiKeRRkr11W57UcSW9kabqo/listado")
-  .then(res => res.json())
-  .then(data => {
-    const container = document.getElementById("players");
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const nextChar = text[i + 1];
 
-    data.forEach(player => {
-      const div = document.createElement("div");
-      div.className = "card";
+        if (char === '"') {
+          if (inQuotes && nextChar === '"') {
+            cell += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          row.push(cell);
+          cell = "";
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+          if (char === '\r' && nextChar === '\n') i++;
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += char;
+        }
+      }
 
-      div.innerHTML = `
-        <h2>${player.nombre || ""}</h2>
-        <p>${player.posicion || ""}</p>
-        <p>${player.club || ""}</p>
-        <p>${player.valor_mercado || ""}</p>
-        ${player.imagen ? `<img src="${player.imagen}" />` : ""}
-      `;
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
 
-      container.appendChild(div);
-    });
-  });
-</script>
+      return rows;
+    }
 
+    fetch(csvUrl)
+      .then(res => res.text())
+      .then(csvText => {
+        const rows = parseCSV(csvText).filter(r => r.some(c => c.trim() !== ""));
+        const playersDiv = document.getElementById("players");
+        const debugDiv = document.getElementById("debug");
+
+        if (!rows.length) {
+          playersDiv.innerHTML = '<p class="error">No llegaron datos desde la hoja "Listado".</p>';
+          return;
+        }
+
+        const headers = rows[0].map(h => h.trim());
+        debugDiv.textContent = "Columnas detectadas:\n" + headers.join(" | ");
+
+        const data = rows.slice(1).map(r => {
+          const obj = {};
+          headers.forEach((h, i) => obj[h] = r[i] || "");
+          return obj;
+        });
+
+        playersDiv.innerHTML = "";
+
+        data.forEach(player => {
+          const nombre = player.nombre || player.Nombre || player.NOMBRE || "Sin nombre";
+          const posicion = player.posicion || player.Posicion || player["Posición"] || "";
+          const club = player.club || player.Club || player["Club Actual"] || "";
+          const valor = player.valor_mercado || player["Valor de mercado"] || player.valor || "";
+          const imagen = player.imagen || player.Imagen || player.foto || player.Foto || "";
+
+          const div = document.createElement("div");
+          div.className = "card";
+
+          div.innerHTML = `
+            ${imagen ? `<img src="${imagen}" alt="${nombre}">` : ""}
+            <h2>${nombre}</h2>
+            ${posicion ? `<p><strong>Posición:</strong> ${posicion}</p>` : ""}
+            ${club ? `<p><strong>Club:</strong> ${club}</p>` : ""}
+            ${valor ? `<p><strong>Valor:</strong> ${valor}</p>` : ""}
+          `;
+
+          playersDiv.appendChild(div);
+        });
+      })
+      .catch(err => {
+        document.getElementById("players").innerHTML =
+          '<p class="error">Error al leer la hoja. Revisá que esté compartida como "Cualquier persona con el enlace".</p>';
+        console.error(err);
+      });
+  </script>
 </body>
 </html>
